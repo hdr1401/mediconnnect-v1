@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Patient Login — MediConnect</title>
+  <link rel="stylesheet" href="../css/style.css" /><link rel="stylesheet" href="../css/auth.css" />
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+  <div class="auth-page">
+    <div class="auth-brand-panel">
+      <a href="../index.html" class="brand-logo"><span class="brand-icon">+</span><span>MediConnect</span></a>
+      <div class="auth-hero-copy">
+        <span class="badge badge-primary">Patient Portal</span>
+        <h2>Your Health Records. Connected Everywhere.</h2>
+        <p>Access your real-time medical history, digital prescriptions, AI report explanations, and consent controls.</p>
+      </div>
+      <div style="font-size:0.8rem;color:#64748B;">&copy; 2026 MediConnect Healthcare Systems</div>
+    </div>
+    <div class="auth-form-panel">
+      <div class="auth-card">
+        <div class="auth-header"><h1>Patient Sign In</h1><p>Sign in with your registered email and password.</p></div>
+        <form id="patient-login-form">
+          <div class="form-group"><label class="form-label">Email Address</label><input type="email" id="email" class="form-control" placeholder="you@example.com" required /></div>
+          <div class="form-group">
+            <label class="form-label">Password</label>
+            <div class="input-wrap"><input type="password" id="password" class="form-control" placeholder="Enter your password" required /><button type="button" class="toggle-pass" onclick="Auth.togglePassword('password', this)"><i data-lucide="eye" style="width:16px;height:16px;"></i></button></div>
+          </div>
+          <button type="submit" id="login-btn" class="btn btn-primary btn-block">Sign In</button>
+        </form>
+        <div class="auth-footer">New to MediConnect? <a href="patient-register.html">Create Patient Account</a><div style="margin-top:8px;"><a href="hospital-login.html">Hospital Portal</a> &middot; <a href="admin-login.html">Admin Console</a></div></div>
+      </div>
+    </div>
+  </div>
+  <script src="../js/supabase-client.js"></script><script src="../js/main.js"></script><script src="../js/auth.js"></script>
+  <script>
+    document.getElementById('patient-login-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const btn = document.getElementById('login-btn');
+      btn.disabled = true; btn.textContent = 'Signing in...';
+      try {
+        await Auth.login(document.getElementById('email').value.trim(), document.getElementById('password').value, 'patient');
+      } catch (err) {
+        UI.toast(err.message, 'danger');
+        btn.disabled = false; btn.textContent = 'Sign In';
+      }
+    });
+  </script>
+</body>
+</html>

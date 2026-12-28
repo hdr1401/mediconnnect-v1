@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Hospital Applications — MediConnect</title>
+  <link rel="stylesheet" href="../css/style.css" /><link rel="stylesheet" href="../css/dashboard.css" />
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+  <div id="app-shell" data-role="admin" data-page="applications" data-title="Hospital Verification Queue">
+    <div class="table-wrapper">
+      <table>
+        <thead><tr><th>Hospital Name</th><th>Registration No.</th><th>Location</th><th>Contact</th><th>Submitted</th><th>Status</th><th>Actions</th></tr></thead>
+        <tbody id="app-tbody"><tr><td colspan="7" class="empty-state">Loading...</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+  <script src="../js/supabase-client.js"></script><script src="../js/main.js"></script><script src="../js/admin.js"></script>
+  <script>
+    async function renderApps() {
+      const { data: hosps } = await sb.from('hospitals').select('*').order('submitted_at', { ascending: false });
+      document.getElementById('app-tbody').innerHTML = (hosps && hosps.length) ? hosps.map(h => `
+        <tr>
+          <td><strong>${h.name}</strong><br/><small class="text-muted">${h.facility_type}</small></td>
+          <td class="mono">${h.reg_number}</td><td>${h.location}</td><td>${h.contact}</td><td>${UI.formatDate(h.submitted_at)}</td>
+          <td>${UI.getStatusBadge(h.status)}</td>
+          <td style="display:flex;gap:6px;">
+            ${h.status === 'Pending' ? `<button class="btn btn-success btn-sm" onclick="verifyHosp('${h.id}','Active')">Approve</button><button class="btn btn-danger btn-sm" onclick="verifyHosp('${h.id}','Rejected')">Reject</button>` : '<span class="text-muted">Reviewed</span>'}
+          </td>
+        </tr>`).join('') : '<tr><td colspan="7" class="empty-state">No hospital applications yet.</td></tr>';
+    }
+    async function verifyHosp(id, status) {
+      try {
+        await AdminModule.updateHospitalStatus(id, status);
+        UI.toast(`Hospital marked as ${status}`, status === 'Active' ? 'success' : 'danger');
+        renderApps();
+      } catch (err) { UI.toast(err.message, 'danger'); }
+    }
+    window.addEventListener('mc:ready', renderApps);
+  </script>
+</body>
+</html>

@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Hospital Prescriptions — MediConnect</title>
+  <link rel="stylesheet" href="../css/style.css" /><link rel="stylesheet" href="../css/dashboard.css" />
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+  <div id="app-shell" data-role="hospital" data-page="prescriptions" data-title="Hospital Prescriptions">
+    <div style="display:flex;justify-content:flex-end;margin-bottom:16px;"><a href="add-medical-record.html" class="btn btn-primary">+ Create Prescription (via Record)</a></div>
+    <div class="table-wrapper"><table><thead><tr><th>Record ID</th><th>Patient</th><th>Doctor</th><th>Date</th><th>Medicines</th></tr></thead><tbody id="h-rx-body"><tr><td colspan="5" class="empty-state">Loading...</td></tr></tbody></table></div>
+  </div>
+  <script src="../js/supabase-client.js"></script><script src="../js/main.js"></script>
+  <script>
+    window.addEventListener('mc:ready', async (e) => {
+      const { data } = await sb.from('medical_records').select('*').eq('hospital_id', e.detail.id).order('visit_date', { ascending: false });
+      const recs = (data || []).filter(r => r.prescriptions && r.prescriptions.length);
+      document.getElementById('h-rx-body').innerHTML = recs.length ? recs.map(r => `<tr><td class="mono">${r.id}</td><td><strong>${r.patient_name}</strong><br/><small class="mono text-muted">${r.patient_id}</small></td><td>${r.doctor_name}</td><td>${UI.formatDate(r.visit_date)}</td><td>${r.prescriptions.map(p => `${p.medicine} (${p.dosage})`).join(', ')}</td></tr>`).join('') : '<tr><td colspan="5" class="empty-state">No prescriptions issued yet.</td></tr>';
+    });
+  </script>
+</body>
+</html>

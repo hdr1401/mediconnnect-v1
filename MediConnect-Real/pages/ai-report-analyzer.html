@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI Report Analyzer — MediConnect</title>
+  <link rel="stylesheet" href="../css/style.css" /><link rel="stylesheet" href="../css/dashboard.css" />
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+  <div id="app-shell" data-role="patient" data-page="ai-analyzer" data-title="AI Medical Report Analyzer">
+    <div class="card" style="margin-bottom:20px;">
+      <div class="card-header">
+        <span class="card-title">Upload Medical Report (PDF or Image)</span>
+        <span class="badge badge-primary">PDF.js + Tesseract.js + Gemini AI</span>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Select PDF or Scanned Image Report</label>
+        <input type="file" id="report-file" class="form-control" accept=".pdf,image/*" />
+        <small class="text-muted" id="extract-status">Text is extracted securely in your browser before AI explanation.</small>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Extracted / Pasted Report Text</label>
+        <textarea id="report-text" class="form-control" rows="5" placeholder="Upload a PDF/Image above to extract text automatically, or paste report text here..."></textarea>
+      </div>
+      <div class="form-grid-2">
+        <div class="form-group">
+          <label class="form-label">Explanation Language</label>
+          <select id="explain-lang" class="form-control">
+            <option value="English" data-voice="en-IN">English</option>
+            <option value="Hindi" data-voice="hi-IN">Hindi (हिन्दी)</option>
+            <option value="Gujarati" data-voice="gu-IN">Gujarati (ગુજરાતી)</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Ask a Question (Type or Voice Input)</label>
+          <div style="display:flex;gap:8px;">
+            <input type="text" id="patient-q" class="form-control" placeholder="e.g., Is my hemoglobin normal?" />
+            <button type="button" class="btn btn-outline btn-sm" onclick="startMic()"><i data-lucide="mic" style="width:16px;height:16px;"></i> Speak</button>
+          </div>
+        </div>
+      </div>
+      <button type="button" class="btn btn-primary" id="analyze-btn" onclick="runAnalysis()"><i data-lucide="sparkles" style="width:16px;height:16px;"></i> Explain Report with Gemini AI</button>
+    </div>
+
+    <div class="card" id="result-card" style="display:none;">
+      <div class="card-header">
+        <span class="card-title">Gemini AI Explanation</span>
+        <div style="display:flex;gap:8px;">
+          <button type="button" class="btn btn-outline btn-sm" onclick="listenExplanation()"><i data-lucide="volume-2" style="width:15px;height:15px;"></i> Listen</button>
+          <button type="button" class="btn btn-ghost btn-sm" onclick="AIAnalyzer.stopSpeaking()">Stop</button>
+        </div>
+      </div>
+      <div id="ai-output" style="white-space:pre-line;font-size:0.92rem;line-height:1.65;"></div>
+    </div>
+  </div>
+
+  <script src="../js/supabase-client.js"></script><script src="../js/main.js"></script><script src="../js/ai-analyzer.js"></script>
+  <script>
+    document.getElementById('report-file').addEventListener('change', async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const status = document.getElementById('extract-status');
+      const textarea = document.getElementById('report-text');
+      try {
+        if (file.type === 'application/pdf') {
+          status.textContent = 'Extracting text from PDF via PDF.js...';
+          textarea.value = await AIAnalyzer.extractFromPDF(file);
+          status.textContent = 'PDF text extracted!';
+          UI.toast('PDF text extracted!', 'success');
+        } else if (file.type.startsWith('image/')) {
+          status.textContent = 'Running OCR via Tesseract.js (0%)...';
+          textarea.value = await AIAnalyzer.extractFromImage(file, pct => status.textContent = `Running OCR (${pct}%)...`);
+          status.textContent = 'Image OCR completed!';
+          UI.toast('Image OCR completed!', 'success');
+        }
+      } catch (err) {
+        status.textContent = 'Extraction failed: ' + err.message;
+        UI.toast(err.message, 'danger');
+      }
+    });
+
+    function getVoiceLang() {
+      const sel = document.getElementById('explain-lang');
+      return sel.options[sel.selectedIndex].dataset.voice || 'en-IN';
+    }
+    function startMic() {
+      UI.toast('Listening... speak your question.', 'info');
+      AIAnalyzer.startVoiceInput(getVoiceLang(), t => { document.getElementById('patient-q').value = t; UI.toast('Voice captured!', 'success'); }, err => UI.toast(err, 'warning'));
+    }
+    async function runAnalysis() {
+      const reportText = document.getElementById('report-text').value.trim();
+      if (!reportText) return UI.toast('Upload a report or paste text first.', 'warning');
+      const btn = document.getElementById('analyze-btn');
+      btn.disabled = true; btn.textContent = 'Analyzing with Gemini AI...';
+      try {
+        const explanation = await AIAnalyzer.explainReport({ reportText, question: document.getElementById('patient-q').value.trim(), language: document.getElementById('explain-lang').value });
+        document.getElementById('result-card').style.display = 'block';
+        document.getElementById('ai-output').textContent = explanation;
+      } catch (err) {
+        UI.toast(err.message, 'danger');
+      } finally {
+        btn.disabled = false; btn.innerHTML = '<i data-lucide="sparkles" style="width:16px;height:16px;"></i> Explain Report with Gemini AI';
+        if (window.lucide) lucide.createIcons();
+      }
+    }
+    function listenExplanation() {
+      const text = document.getElementById('ai-output').textContent;
+      if (text) AIAnalyzer.speakText(text, getVoiceLang());
+    }
+  </script>
+</body>
+</html>

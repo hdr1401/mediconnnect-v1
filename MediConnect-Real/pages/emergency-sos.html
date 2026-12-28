@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Emergency SOS — MediConnect</title>
+  <link rel="stylesheet" href="../css/style.css" /><link rel="stylesheet" href="../css/dashboard.css" />
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+  <div id="app-shell" data-role="patient" data-page="emergency" data-title="Emergency SOS &amp; Live Location">
+    <div class="grid-2-eq">
+      <div class="card" style="border-top:4px solid var(--danger);">
+        <div class="card-header"><span class="card-title text-danger">Instant Emergency Call</span><span class="badge badge-danger">Direct tel: Links</span></div>
+        <div style="display:flex;flex-direction:column;gap:10px;">
+          <a href="tel:108" class="btn btn-danger btn-lg btn-block"><i data-lucide="phone-call" style="width:18px;height:18px;"></i> Call Ambulance (108)</a>
+          <a href="tel:112" class="btn btn-outline btn-block"><i data-lucide="shield-alert" style="width:18px;height:18px;"></i> National Emergency Helpline (112)</a>
+        </div>
+      </div>
+      <div class="card" style="border-top:4px solid var(--primary);">
+        <div class="card-header"><span class="card-title">Share Live Emergency Location</span><span class="badge badge-primary">Geolocation API</span></div>
+        <button type="button" class="btn btn-primary btn-block" onclick="fetchLocation()"><i data-lucide="map-pin" style="width:18px;height:18px;"></i> Get My Live GPS Location</button>
+        <div id="loc-output" style="margin-top:16px;display:none;padding:14px;background:var(--bg);border:1px solid var(--border);border-radius:8px;font-size:0.86rem;"></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-header"><span class="card-title">Emergency Medical Profile Card</span></div>
+      <div id="emg-profile" class="form-grid-4"></div>
+    </div>
+  </div>
+  <script src="../js/supabase-client.js"></script><script src="../js/main.js"></script><script src="../js/emergency.js"></script>
+  <script>
+    let currentProfile = null;
+    window.addEventListener('mc:ready', (e) => {
+      currentProfile = e.detail.profile;
+      document.getElementById('emg-profile').innerHTML = `
+        <div><small class="text-muted">Patient Name</small><div><strong>${currentProfile.full_name}</strong></div></div>
+        <div><small class="text-muted">Patient ID</small><div class="mono"><strong>${currentProfile.id}</strong></div></div>
+        <div><small class="text-muted">Blood Group</small><div><span class="badge badge-danger">${currentProfile.blood_group || 'Unknown'}</span></div></div>
+        <div><small class="text-muted">Known Allergies</small><div><strong>${(currentProfile.allergies || []).join(', ') || 'None'}</strong></div></div>`;
+    });
+    function fetchLocation() {
+      UI.toast('Requesting GPS location...', 'info');
+      Emergency.getLocation(({ lat, lng, mapsUrl }) => {
+        const msg = encodeURIComponent(`EMERGENCY SOS! Patient: ${currentProfile?.full_name} (${currentProfile?.id}), Blood Group: ${currentProfile?.blood_group}. Live Location: ${mapsUrl}`);
+        const box = document.getElementById('loc-output');
+        box.style.display = 'block';
+        box.innerHTML = `
+          <div><strong>Coordinates:</strong> <span class="mono">${lat}, ${lng}</span></div>
+          <div style="margin:8px 0;"><a href="${mapsUrl}" target="_blank" class="text-primary" style="text-decoration:underline;">Open in Google Maps</a></div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;">
+            <button class="btn btn-outline btn-sm" onclick="navigator.clipboard?.writeText('${mapsUrl}');UI.toast('Copied!','success')">Copy Map Link</button>
+            <a href="https://wa.me/?text=${msg}" target="_blank" class="btn btn-success btn-sm">Share SOS on WhatsApp</a>
+          </div>`;
+      }, err => UI.toast('Location error: ' + err, 'danger'));
+    }
+  </script>
+</body>
+</html>

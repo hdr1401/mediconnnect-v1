@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Patient Registration — MediConnect</title>
+  <link rel="stylesheet" href="../css/style.css" /><link rel="stylesheet" href="../css/auth.css" />
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+  <div class="auth-page centered">
+    <div class="auth-card wide">
+      <div id="register-view">
+        <div class="auth-header"><h1>Create Your Patient Account</h1><p>Register to receive your permanent unique MediConnect Patient ID.</p></div>
+        <form id="patient-register-form">
+          <div class="form-grid-2">
+            <div class="form-group"><label class="form-label">Full Name *</label><input type="text" id="fullName" class="form-control" required /></div>
+            <div class="form-group"><label class="form-label">Date of Birth *</label><input type="date" id="dob" class="form-control" required /></div>
+          </div>
+          <div class="form-grid-2">
+            <div class="form-group"><label class="form-label">Gender *</label><select id="gender" class="form-control" required><option value="">Select</option><option>Male</option><option>Female</option><option>Other</option></select></div>
+            <div class="form-group"><label class="form-label">Blood Group</label><select id="bloodGroup" class="form-control"><option>O+</option><option>O-</option><option>A+</option><option>A-</option><option>B+</option><option>B-</option><option>AB+</option><option>AB-</option><option>Not Specified</option></select></div>
+          </div>
+          <div class="form-grid-2">
+            <div class="form-group"><label class="form-label">Mobile Number *</label><input type="tel" id="mobile" class="form-control" pattern="[0-9]{10}" placeholder="10-digit mobile" required /></div>
+            <div class="form-group"><label class="form-label">Email Address *</label><input type="email" id="email" class="form-control" required /></div>
+          </div>
+          <div class="form-grid-2">
+            <div class="form-group"><label class="form-label">Password *</label><div class="input-wrap"><input type="password" id="regPassword" class="form-control" minlength="6" required /><button type="button" class="toggle-pass" onclick="Auth.togglePassword('regPassword', this)"><i data-lucide="eye" style="width:16px;height:16px;"></i></button></div></div>
+            <div class="form-group"><label class="form-label">Confirm Password *</label><div class="input-wrap"><input type="password" id="confirmPassword" class="form-control" minlength="6" required /><button type="button" class="toggle-pass" onclick="Auth.togglePassword('confirmPassword', this)"><i data-lucide="eye" style="width:16px;height:16px;"></i></button></div></div>
+          </div>
+          <label class="checkbox-row"><input type="checkbox" required /><span>I agree to the Terms of Service and Privacy Policy.</span></label>
+          <button type="submit" id="reg-btn" class="btn btn-primary btn-block">Create Patient Account</button>
+        </form>
+        <div class="auth-footer">Already registered? <a href="patient-login.html">Sign In</a></div>
+      </div>
+      <div id="success-view" style="display:none;text-align:center;">
+        <h1 style="margin-bottom:6px;">Registration Successful!</h1>
+        <p class="text-muted" id="confirm-note">Share this unique Patient ID at any registered MediConnect hospital.</p>
+        <div class="id-highlight">
+          <div style="font-size:0.8rem;color:var(--text-muted);">YOUR UNIQUE PATIENT ID</div>
+          <div class="generated-id" id="generated-patient-id">MED-2026-00001</div>
+          <button class="btn btn-outline btn-sm" onclick="navigator.clipboard?.writeText(document.getElementById('generated-patient-id').textContent);UI.toast('Copied!','success')">Copy ID</button>
+        </div>
+        <a href="patient-login.html" class="btn btn-primary btn-block">Proceed to Patient Login</a>
+      </div>
+    </div>
+  </div>
+  <script src="../js/supabase-client.js"></script><script src="../js/main.js"></script><script src="../js/auth.js"></script>
+  <script>
+    document.getElementById('patient-register-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (regPassword.value !== confirmPassword.value) return UI.toast('Passwords do not match', 'danger');
+      const btn = document.getElementById('reg-btn');
+      btn.disabled = true; btn.textContent = 'Creating account...';
+      try {
+        const res = await Auth.registerPatient({
+          name: fullName.value, dob: dob.value, gender: gender.value,
+          bloodGroup: bloodGroup.value, mobile: mobile.value, email: email.value, password: regPassword.value
+        });
+        document.getElementById('register-view').style.display = 'none';
+        document.getElementById('success-view').style.display = 'block';
+        document.getElementById('generated-patient-id').textContent = res.id;
+        if (res.emailConfirmationRequired) {
+          document.getElementById('confirm-note').textContent = 'Please verify your email inbox before signing in.';
+        }
+      } catch (err) {
+        UI.toast(err.message, 'danger');
+        btn.disabled = false; btn.textContent = 'Create Patient Account';
+      }
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Manage Hospitals — MediConnect</title>
+  <link rel="stylesheet" href="../css/style.css" /><link rel="stylesheet" href="../css/dashboard.css" />
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+  <div id="app-shell" data-role="admin" data-page="hospitals" data-title="Registered Hospitals">
+    <div class="table-wrapper">
+      <table>
+        <thead><tr><th>Hospital Name</th><th>Reg. Number</th><th>Location</th><th>Email</th><th>Status</th><th>Action</th></tr></thead>
+        <tbody id="mh-tbody"><tr><td colspan="6" class="empty-state">Loading...</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+  <script src="../js/supabase-client.js"></script><script src="../js/main.js"></script><script src="../js/admin.js"></script>
+  <script>
+    async function renderHospitals() {
+      const { data: hosps } = await sb.from('hospitals').select('*').in('status', ['Active', 'Suspended']);
+      document.getElementById('mh-tbody').innerHTML = (hosps && hosps.length) ? hosps.map(h => `
+        <tr>
+          <td><strong>${h.name}</strong></td><td class="mono">${h.reg_number}</td><td>${h.location}</td><td>${h.email}</td><td>${UI.getStatusBadge(h.status)}</td>
+          <td>${h.status === 'Active'
+            ? `<button class="btn btn-danger btn-sm" onclick="toggleHosp('${h.id}','Suspended')">Suspend</button>`
+            : `<button class="btn btn-success btn-sm" onclick="toggleHosp('${h.id}','Active')">Activate</button>`}</td>
+        </tr>`).join('') : '<tr><td colspan="6" class="empty-state">No registered hospitals yet.</td></tr>';
+    }
+    async function toggleHosp(id, status) {
+      try {
+        await AdminModule.updateHospitalStatus(id, status);
+        UI.toast(`Hospital status updated to ${status}`, status === 'Active' ? 'success' : 'warning');
+        renderHospitals();
+      } catch (err) { UI.toast(err.message, 'danger'); }
+    }
+    window.addEventListener('mc:ready', renderHospitals);
+  </script>
+</body>
+</html>

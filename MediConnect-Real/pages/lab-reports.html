@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Lab Reports — MediConnect</title>
+  <link rel="stylesheet" href="../css/style.css" /><link rel="stylesheet" href="../css/dashboard.css" />
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+  <div id="app-shell" data-role="patient" data-page="lab-reports" data-title="Diagnostic &amp; Lab Reports">
+    <div class="table-wrapper">
+      <table>
+        <thead><tr><th>Report Name</th><th>Date</th><th>Hospital</th><th>Status</th><th>Action</th></tr></thead>
+        <tbody id="labs-tbody"><tr><td colspan="5" class="empty-state">Loading...</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+  <script src="../js/supabase-client.js"></script><script src="../js/main.js"></script><script src="../js/records.js"></script>
+  <script>
+    window.addEventListener('mc:ready', async (e) => {
+      const recs = await Records.getForPatient(e.detail.id);
+      const labs = [];
+      recs.forEach(r => (r.lab_reports || []).forEach(l => labs.push({ ...l, hospital: r.hospital_name })));
+      document.getElementById('labs-tbody').innerHTML = labs.length ? labs.map(l => `
+        <tr><td><strong>${l.name}</strong></td><td>${UI.formatDate(l.date)}</td><td>${l.hospital}</td><td>${UI.getStatusBadge(l.status || 'Normal')}</td>
+        <td>${l.filePath ? `<button class="btn btn-primary btn-sm" onclick="downloadReport('${l.filePath}')">Download Report</button>` : '<span class="text-muted">No file attached</span>'}</td></tr>`).join('') : '<tr><td colspan="5" class="empty-state">No lab reports found.</td></tr>';
+    });
+
+    async function downloadReport(path) {
+      try {
+        const url = await DB.getReportSignedUrl(path);
+        window.open(url, '_blank');
+      } catch (err) {
+        UI.toast('Download failed: ' + err.message, 'danger');
+      }
+    }
+  </script>
+</body>
+</html>

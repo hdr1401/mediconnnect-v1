@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Hospital Login — MediConnect</title>
+  <link rel="stylesheet" href="../css/style.css" /><link rel="stylesheet" href="../css/auth.css" />
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+  <div class="auth-page">
+    <div class="auth-brand-panel">
+      <a href="../index.html" class="brand-logo"><span class="brand-icon">+</span><span>MediConnect</span></a>
+      <div class="auth-hero-copy">
+        <span class="badge badge-primary">Hospital Portal</span>
+        <h2>Connected Clinical Care</h2>
+        <p>Search patients, request consent-gated history, upload real lab reports, and manage care teams.</p>
+      </div>
+      <div style="font-size:0.8rem;color:#64748B;">&copy; 2026 MediConnect</div>
+    </div>
+    <div class="auth-form-panel">
+      <div class="auth-card">
+        <div class="auth-header"><h1>Hospital Sign In</h1><p>Sign in with your verified hospital credentials.</p></div>
+        <form id="hospital-login-form">
+          <div class="form-group"><label class="form-label">Hospital Email</label><input type="email" id="hEmail" class="form-control" required /></div>
+          <div class="form-group"><label class="form-label">Password</label><div class="input-wrap"><input type="password" id="hPass" class="form-control" required /><button type="button" class="toggle-pass" onclick="Auth.togglePassword('hPass', this)"><i data-lucide="eye" style="width:16px;height:16px;"></i></button></div></div>
+          <button type="submit" id="h-login-btn" class="btn btn-primary btn-block">Sign In to Hospital Portal</button>
+        </form>
+        <div class="auth-footer">New hospital? <a href="hospital-register.html">Register Your Hospital</a> &middot; <a href="patient-login.html">Patient Login</a></div>
+      </div>
+    </div>
+  </div>
+  <script src="../js/supabase-client.js"></script><script src="../js/main.js"></script><script src="../js/auth.js"></script>
+  <script>
+    document.getElementById('hospital-login-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const btn = document.getElementById('h-login-btn');
+      btn.disabled = true; btn.textContent = 'Signing in...';
+      try {
+        await Auth.login(hEmail.value.trim(), hPass.value, 'hospital');
+      } catch (err) {
+        UI.toast(err.message, 'danger');
+        btn.disabled = false; btn.textContent = 'Sign In to Hospital Portal';
+      }
+    });
+  </script>
+</body>
+</html>

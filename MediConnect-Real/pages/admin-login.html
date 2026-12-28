@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Super Admin Login — MediConnect</title>
+  <link rel="stylesheet" href="../css/style.css" /><link rel="stylesheet" href="../css/auth.css" />
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+  <div class="auth-page centered">
+    <div class="auth-card">
+      <div class="auth-header">
+        <span class="badge badge-danger" style="margin-bottom:8px;">Restricted Console</span>
+        <h1>Super Admin Sign In</h1>
+        <p>Sign in with your Supabase Admin account (role: admin).</p>
+      </div>
+      <form id="admin-login-form">
+        <div class="form-group"><label class="form-label">Admin Email</label><input type="email" id="aEmail" class="form-control" required /></div>
+        <div class="form-group"><label class="form-label">Password</label><input type="password" id="aPass" class="form-control" required /></div>
+        <button type="submit" id="a-btn" class="btn btn-primary btn-block">Sign In</button>
+      </form>
+      <div class="auth-footer"><a href="../index.html">Back to Home</a></div>
+    </div>
+  </div>
+  <script src="../js/supabase-client.js"></script><script src="../js/main.js"></script><script src="../js/auth.js"></script>
+  <script>
+    document.getElementById('admin-login-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const btn = document.getElementById('a-btn');
+      btn.disabled = true; btn.textContent = 'Signing in...';
+      try {
+        await Auth.login(aEmail.value.trim(), aPass.value, 'admin');
+      } catch (err) {
+        UI.toast(err.message, 'danger');
+        btn.disabled = false; btn.textContent = 'Sign In';
+      }
+    });
+  </script>
+</body>
+</html>
