@@ -96,10 +96,11 @@ async function initDashboardShell() {
     UI.toast(err.message, 'danger');
   }
 
-  if (!session || session.role !== requiredRole) {
-    window.location.href = `${requiredRole}-login.html`;
-    return;
-  }
+if (!session || session.role !== requiredRole) {
+  alert('Redirect Reason -> Session: ' + JSON.stringify(session) + ' | Required: ' + requiredRole);
+  return;
+}
+
 
   if (requiredRole === 'hospital' && session.status !== 'Active') {
     await sb.auth.signOut();
