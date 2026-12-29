@@ -23,12 +23,11 @@ const DB = {
     return Boolean(sb);
   },
 
- 
-    async getSessionProfile() {
+  async getSessionProfile() {
     const client = requireSupabase();
     const { data: { session }, error } = await client.auth.getSession();
     if (error || !session) {
-      alert('Auth session missing! Error: ' + (error?.message || 'No session'));
+      if (error) console.error('Auth session error:', error.message);
       return null;
     }
 
@@ -38,7 +37,7 @@ const DB = {
     if (role === 'patient') {
       const { data, error: pErr } = await client.from('patients').select('*').eq('user_id', user.id).single();
       if (pErr || !data) {
-        alert('Patients table error: ' + (pErr?.message || 'No row for user_id: ' + user.id));
+        console.error('Patients table error:', pErr?.message || 'No row for user_id: ' + user.id);
         return null;
       }
       return { role: 'patient', authId: user.id, id: data.id, name: data.full_name, email: data.email, mobile: data.mobile, profile: data };
@@ -46,7 +45,7 @@ const DB = {
     if (role === 'hospital') {
       const { data, error: hErr } = await client.from('hospitals').select('*').eq('user_id', user.id).single();
       if (hErr || !data) {
-        alert('Hospitals table error: ' + (hErr?.message || 'No row for user_id: ' + user.id));
+        console.error('Hospitals table error:', hErr?.message || 'No row for user_id: ' + user.id);
         return null;
       }
       return { role: 'hospital', authId: user.id, id: data.id, name: data.name, email: data.email, status: data.status, profile: data };
@@ -56,7 +55,6 @@ const DB = {
     }
     return null;
   },
-
 
   async generatePatientId() {
     const client = requireSupabase();
@@ -120,73 +118,84 @@ const DB = {
     if (error) throw error;
     return data.path;
   },
-// 1. Patient search karega + check karega ki is hospital ke paas consent hai ya nahi
-async searchPatientWithConsent(query, hospitalId) {
-  const client = requireSupabase();
-  const q = query.trim();
-  if (!q) return null;
 
-  // Patient registered hai ya nahi check karo
-  const { data: patient, error } = await client
-    .from('patients')
-    .select('id, full_name, mobile, email, blood_group')
-    .or(`id.ilike.%${q}%,mobile.ilike.%${q}%,email.ilike.%${q}%`)
-    .limit(1)
-    .maybeSingle();
+  // 1. Patient search karega + check karega ki is hospital ke paas consent hai ya nahi
+  async searchPatientWithConsent(query, hospitalId) {
+    const client = requireSupabase();
+    const q = query.trim();
+    if (!q) return null;
 
-  if (error || !patient) return null; // Not registered
+    // Patient registered hai ya nahi check karo
+    const { data: patient, error } = await client
+      .from('patients')
+      .select('id, full_name, mobile, email, blood_group')
+      .or(`id.ilike.%${q}%,mobile.ilike.%${q}%,email.ilike.%${q}%`)
+      .limit(1)
+      .maybeSingle();
 
-  // Consent status check karo
-  const { data: consent } = await client
-    .from('consents')
-    .select('id, status')
-    .eq('patient_id', patient.id)
-    .eq('hospital_id', hospitalId)
-    .maybeSingle();
+    if (error) {
+      console.error('Patient search error:', error);
+      throw error;
+    }
+    if (!patient) return null; // Not registered
 
-  return {
-    patient,
-    consentStatus: consent ? consent.status : 'None' // 'None' | 'Pending' | 'Approved' | 'Rejected'
-  };
-},
+    // Consent status check karo
+    const { data: consent, error: cErr } = await client
+      .from('consents')
+      .select('id, status')
+      .eq('patient_id', patient.id)
+      .eq('hospital_id', hospitalId)
+      .maybeSingle();
 
-// 2. Hospital consent request bhejega
-async requestPatientConsent(patientId, hospitalId) {
-  const client = requireSupabase();
-  const { error } = await client
-    .from('consents')
-    .upsert(
-      { patient_id: patientId, hospital_id: hospitalId, status: 'Pending' },
-      { onConflict: 'patient_id,hospital_id' }
-    );
-  if (error) throw error;
-  return true;
-}
-// 1. Patient ko apni pending consent requests dikhengi
-async getPendingConsents(patientId) {
-  const client = requireSupabase();
-  const { data, error } = await client
-    .from('consents')
-    .select('id, status, hospital_id, hospitals(name, email)')
-    .eq('patient_id', patientId)
-    .eq('status', 'Pending');
+    if (cErr) {
+      console.error('Consent check error:', cErr);
+      throw cErr;
+    }
 
-  if (error) throw error;
-  return data || [];
-},
+    return {
+      patient,
+      consentStatus: consent ? consent.status : 'None' // 'None' | 'Pending' | 'Approved' | 'Rejected'
+    };
+  },
 
-// 2. Patient Approve ya Reject karega
-async respondToConsent(consentId, decision) {
-  // decision = 'Approved' ya 'Rejected'
-  const client = requireSupabase();
-  const { error } = await client
-    .from('consents')
-    .update({ status: decision })
-    .eq('id', consentId);
+  // 2. Hospital consent request bhejega
+  async requestPatientConsent(patientId, hospitalId) {
+    const client = requireSupabase();
+    const { error } = await client
+      .from('consents')
+      .upsert(
+        { patient_id: patientId, hospital_id: hospitalId, status: 'Pending' },
+        { onConflict: 'patient_id,hospital_id' }
+      );
+    if (error) throw error;
+    return true;
+  },
 
-  if (error) throw error;
-  return true;
-}
+  // 3. Patient ko apni pending consent requests dikhengi
+  async getPendingConsents(patientId) {
+    const client = requireSupabase();
+    const { data, error } = await client
+      .from('consents')
+      .select('id, status, hospital_id, hospitals(name, email)')
+      .eq('patient_id', patientId)
+      .eq('status', 'Pending');
+
+    if (error) throw error;
+    return data || [];
+  },
+
+  // 4. Patient Approve ya Reject karega
+  async respondToConsent(consentId, decision) {
+    // decision = 'Approved' ya 'Rejected'
+    const client = requireSupabase();
+    const { error } = await client
+      .from('consents')
+      .update({ status: decision })
+      .eq('id', consentId);
+
+    if (error) throw error;
+    return true;
+  },
 
   async getReportSignedUrl(filePath) {
     const client = requireSupabase();
