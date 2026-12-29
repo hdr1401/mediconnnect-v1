@@ -23,27 +23,40 @@ const DB = {
     return Boolean(sb);
   },
 
-  async getSessionProfile() {
+ 
+    async getSessionProfile() {
     const client = requireSupabase();
     const { data: { session }, error } = await client.auth.getSession();
-    if (error || !session) return null;
+    if (error || !session) {
+      alert('Auth session missing! Error: ' + (error?.message || 'No session'));
+      return null;
+    }
 
     const user = session.user;
     const role = user.user_metadata?.role || 'patient';
 
     if (role === 'patient') {
-      const { data } = await client.from('patients').select('*').eq('user_id', user.id).single();
-      return data ? { role: 'patient', authId: user.id, id: data.id, name: data.full_name, email: data.email, mobile: data.mobile, profile: data } : null;
+      const { data, error: pErr } = await client.from('patients').select('*').eq('user_id', user.id).single();
+      if (pErr || !data) {
+        alert('Patients table error: ' + (pErr?.message || 'No row for user_id: ' + user.id));
+        return null;
+      }
+      return { role: 'patient', authId: user.id, id: data.id, name: data.full_name, email: data.email, mobile: data.mobile, profile: data };
     }
     if (role === 'hospital') {
-      const { data } = await client.from('hospitals').select('*').eq('user_id', user.id).single();
-      return data ? { role: 'hospital', authId: user.id, id: data.id, name: data.name, email: data.email, status: data.status, profile: data } : null;
+      const { data, error: hErr } = await client.from('hospitals').select('*').eq('user_id', user.id).single();
+      if (hErr || !data) {
+        alert('Hospitals table error: ' + (hErr?.message || 'No row for user_id: ' + user.id));
+        return null;
+      }
+      return { role: 'hospital', authId: user.id, id: data.id, name: data.name, email: data.email, status: data.status, profile: data };
     }
     if (role === 'admin') {
       return { role: 'admin', authId: user.id, id: user.id, name: user.user_metadata?.full_name || 'Super Admin', email: user.email };
     }
     return null;
   },
+
 
   async generatePatientId() {
     const client = requireSupabase();
