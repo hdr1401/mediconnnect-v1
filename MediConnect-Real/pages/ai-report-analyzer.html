@@ -59,9 +59,12 @@
 
   <script src="../js/supabase-client.js"></script><script src="../js/main.js"></script><script src="../js/ai-analyzer.js"></script>
   <script>
-    document.getElementById('report-file').addEventListener('change', async (e) => {
+    // Event delegation: app-shell re-render hone ke baad bhi file upload 100% chalega
+    document.addEventListener('change', async (e) => {
+      if (!e.target || e.target.id !== 'report-file') return;
       const file = e.target.files[0];
       if (!file) return;
+
       const status = document.getElementById('extract-status');
       const textarea = document.getElementById('report-text');
       try {
@@ -86,26 +89,39 @@
       const sel = document.getElementById('explain-lang');
       return sel.options[sel.selectedIndex].dataset.voice || 'en-IN';
     }
+
     function startMic() {
       UI.toast('Listening... speak your question.', 'info');
-      AIAnalyzer.startVoiceInput(getVoiceLang(), t => { document.getElementById('patient-q').value = t; UI.toast('Voice captured!', 'success'); }, err => UI.toast(err, 'warning'));
+      AIAnalyzer.startVoiceInput(
+        getVoiceLang(),
+        t => { document.getElementById('patient-q').value = t; UI.toast('Voice captured!', 'success'); },
+        err => UI.toast(err, 'warning')
+      );
     }
+
     async function runAnalysis() {
       const reportText = document.getElementById('report-text').value.trim();
       if (!reportText) return UI.toast('Upload a report or paste text first.', 'warning');
       const btn = document.getElementById('analyze-btn');
-      btn.disabled = true; btn.textContent = 'Analyzing with Gemini AI...';
+      btn.disabled = true;
+      btn.textContent = 'Analyzing with Gemini AI...';
       try {
-        const explanation = await AIAnalyzer.explainReport({ reportText, question: document.getElementById('patient-q').value.trim(), language: document.getElementById('explain-lang').value });
+        const explanation = await AIAnalyzer.explainReport({
+          reportText,
+          question: document.getElementById('patient-q').value.trim(),
+          language: document.getElementById('explain-lang').value
+        });
         document.getElementById('result-card').style.display = 'block';
         document.getElementById('ai-output').textContent = explanation;
       } catch (err) {
         UI.toast(err.message, 'danger');
       } finally {
-        btn.disabled = false; btn.innerHTML = '<i data-lucide="sparkles" style="width:16px;height:16px;"></i> Explain Report with Gemini AI';
+        btn.disabled = false;
+        btn.innerHTML = '<i data-lucide="sparkles" style="width:16px;height:16px;"></i> Explain Report with Gemini AI';
         if (window.lucide) lucide.createIcons();
       }
     }
+
     function listenExplanation() {
       const text = document.getElementById('ai-output').textContent;
       if (text) AIAnalyzer.speakText(text, getVoiceLang());
