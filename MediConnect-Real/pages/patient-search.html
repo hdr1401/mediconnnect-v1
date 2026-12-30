@@ -47,7 +47,33 @@
     document.getElementById('search-form').addEventListener('submit', async (e) => {
       e.preventDefault();
       const q = document.getElementById('search-query').value.trim();
-      const { data } = await sb.from('patients').select('*').or(`id.ilike.%${q}%,full_name.ilike.%${q}%,mobile.eq.${q}`).limit(1);
+         document.getElementById('search-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const q = document.getElementById('search-query').value.trim();
+      const box = document.getElementById('search-result');
+      if (!q) return;
+
+      try {
+        const { data, error } = await sb
+          .from('patients')
+          .select('*')
+          .or(`id.ilike.%${q}%,full_name.ilike.%${q}%,mobile.ilike.%${q}%,email.ilike.%${q}%`)
+          .limit(1);
+
+        if (error) {
+          console.error('Patient search error:', error);
+          box.innerHTML = `<div class="card empty-state text-danger">Search error: ${error.message}</div>`;
+          return;
+        }
+
+        activePatient = data && data.length ? data[0] : null;
+        await renderResult();
+      } catch (err) {
+        console.error('Search/Consent error:', err);
+        box.innerHTML = `<div class="card empty-state text-danger">Error: ${err.message}</div>`;
+      }
+    });
+
       activePatient = data && data.length ? data[0] : null;
       await renderResult();
     });
