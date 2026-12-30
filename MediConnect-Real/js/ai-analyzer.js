@@ -45,7 +45,7 @@ ${reportText}`;
 
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
-      throw new Error(data.error || 'Failed to reach /api/explain. Run this project with "vercel dev" and set GEMINI_API_KEY in .env.local.');
+      throw new Error(data.error || 'Failed to reach /api/explain. Deploy on Vercel and set GEMINI_API_KEY.');
     }
     return data.explanation;
   },
