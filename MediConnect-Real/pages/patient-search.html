@@ -43,40 +43,78 @@
   <script src="../js/supabase-client.js"></script><script src="../js/main.js"></script><script src="../js/consent.js"></script><script src="../js/records.js"></script>
   <script>
     let activePatient = null;
+    let currentSession = null;
 
-    document.getElementById('search-form').addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const q = document.getElementById('search-query').value.trim().replace(/[,()]/g, '');
-      const box = document.getElementById('search-result');
-      if (!q) return;
+    window.addEventListener('mc:ready', (e) => {
+      currentSession = e.detail;
+    });
 
-      const filters = [
-        `id.ilike.%${q}%`,
-        `full_name.ilike.%${q}%`,
-        `email.ilike.%${q}%`
-      ];
-      if (/^\d+$/.test(q)) {
-        filters.push(`mobile.eq.${q}`);
+    // Event delegation: app-shell re-render hone ke baad bhi 100% chalega
+    document.addEventListener('submit', async (e) => {
+      if (e.target && e.target.id === 'search-form') {
+        e.preventDefault();
+        const q = document.getElementById('search-query').value.trim().toLowerCase();
+        const box = document.getElementById('search-result');
+        if (!q) return;
+
+        box.innerHTML = '<div class="card empty-state">Searching...</div>';
+
+        try {
+          const { data, error } = await sb
+            .from('patients')
+            .select('id, full_name, age, gender, mobile, email')
+            .limit(100);
+
+          if (error) {
+            box.innerHTML = `<div class="card empty-state" style="color:#dc2626;">Database Error: ${error.message}</div>`;
+            return;
+          }
+
+          if (!data || data.length === 0) {
+            box.innerHTML = '<div class="card empty-state" style="color:#dc2626;">Database mein 0 patients mile.</div>';
+            return;
+          }
+
+          activePatient = data.find(p =>
+            String(p.id || '').toLowerCase().includes(q) ||
+            String(p.full_name || '').toLowerCase().includes(q) ||
+            String(p.mobile || '').toLowerCase().includes(q) ||
+            String(p.email || '').toLowerCase().includes(q)
+          ) || null;
+
+          if (!activePatient) {
+            box.innerHTML = `<div class="card empty-state">No patient found matching "<strong>${q}</strong>".</div>`;
+            return;
+          }
+
+          await renderResult();
+        } catch (err) {
+          box.innerHTML = `<div class="card empty-state" style="color:#dc2626;">Error: ${err.message}</div>`;
+        }
       }
 
-      try {
-        const { data, error } = await sb
-          .from('patients')
-          .select('id, full_name, age, gender, mobile, email')
-          .or(filters.join(','))
-          .limit(1);
-
-        if (error) {
-          console.error('Patient search error:', error);
-          box.innerHTML = `<div class="card empty-state" style="color:#dc2626;">Search error: ${error.message}</div>`;
-          return;
+      if (e.target && e.target.id === 'consent-form') {
+        e.preventDefault();
+        const cats = [...document.querySelectorAll('#consent-form input[type="checkbox"]:checked')].map(c => c.value);
+        if (!cats.length) return UI.toast('Select at least one category', 'warning');
+        const s = currentSession || window.ACTIVE_SESSION;
+        if (!s || !activePatient) return UI.toast('Search a patient and refresh the session first.', 'warning');
+        try {
+          await Consent.requestAccess({
+            hospitalId: s.id,
+            hospitalName: s.name,
+            patientId: activePatient.id,
+            patientName: activePatient.full_name,
+            purpose: document.getElementById('c-purpose').value,
+            categories: cats,
+            duration: document.getElementById('c-duration').value
+          });
+          UI.closeModal('consent-modal');
+          UI.toast('Consent request sent to patient!', 'success');
+          await renderResult();
+        } catch (err) {
+          UI.toast(err.message, 'danger');
         }
-
-        activePatient = data && data.length ? data[0] : null;
-        await renderResult();
-      } catch (err) {
-        console.error('Search/Consent error:', err);
-        box.innerHTML = `<div class="card empty-state" style="color:#dc2626;">Error: ${err.message}</div>`;
       }
     });
 
@@ -87,9 +125,9 @@
         return;
       }
 
-      const session = window.ACTIVE_SESSION;
+      const session = currentSession || window.ACTIVE_SESSION;
       if (!session) {
-        box.innerHTML = '<div class="card empty-state">Hospital session abhi load nahi hua — page refresh karke dobara try karein.</div>';
+        box.innerHTML = '<div class="card empty-state">Hospital session abhi load nahi hua — 2 second baad dobara Search dabayein.</div>';
         return;
       }
 
@@ -130,30 +168,6 @@
           ${bodyHTML}
         </div>`;
     }
-
-    document.getElementById('consent-form').addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const cats = [...document.querySelectorAll('#consent-form input[type="checkbox"]:checked')].map(c => c.value);
-      if (!cats.length) return UI.toast('Select at least one category', 'warning');
-      const s = window.ACTIVE_SESSION;
-      if (!s || !activePatient) return UI.toast('Search a patient and refresh the session first.', 'warning');
-      try {
-        await Consent.requestAccess({
-          hospitalId: s.id,
-          hospitalName: s.name,
-          patientId: activePatient.id,
-          patientName: activePatient.full_name,
-          purpose: document.getElementById('c-purpose').value,
-          categories: cats,
-          duration: document.getElementById('c-duration').value
-        });
-        UI.closeModal('consent-modal');
-        UI.toast('Consent request sent to patient!', 'success');
-        await renderResult();
-      } catch (err) {
-        UI.toast(err.message, 'danger');
-      }
-    });
   </script>
 </body>
 </html>
